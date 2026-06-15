@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AFC Ranking</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;800&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;}
+
+body{
+margin:0;
+font-family:'Roboto',sans-serif;
+background:#fff;
+color:#19303A;
+}
+
+.header{
+background:#f4f5f7;
+padding:18px 20px;
+border-bottom:1px solid #CED8DB;
+position:sticky;
+top:0;
+z-index:10;
+}
+
+.headerTitle{font-size:22px;font-weight:800;}
+.sub{font-size:12px;color:#888;margin-top:2px;}
+
+.wrap{max-width:1000px;margin:auto;padding:15px 10px;}
+
+.seasonBox{margin-bottom:18px;}
+.seasonLabel{font-size:11px;color:#455C66;margin-bottom:6px;}
+
+#seasonSelect{
+width:180px;
+padding:10px;
+border:1px solid #CED8DB;
+border-radius:10px;
+font-weight:700;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+background:#fff;
+table-layout:fixed;
+}
+
+th,td{
+padding:12px;
+border-bottom:1px solid #CED8DB;
+font-size:13px;
+}
+
+th{color:#455C66;font-weight:500;text-align:left;}
+
+td{
+white-space:nowrap;
+overflow:hidden;
+text-overflow:ellipsis;
+}
+
+th:nth-child(1),td:nth-child(1){width:12%;}
+th:nth-child(2),td:nth-child(2){width:43%;}
+th:nth-child(3),td:nth-child(3){width:25%;text-align:center;}
+th:nth-child(4),td:nth-child(4){width:20%;text-align:right;}
+
+.clubBox{display:flex;align-items:center;gap:6px;}
+.logo{width:32px;height:32px;object-fit:contain;}
+
+.up{color:#44932A;font-weight:700;}
+.down{color:#BB4042;font-weight:700;}
+.none{color:#9EA7AC;font-weight:700;}
+
+.form{margin-top:15px;background:#f4f5f7;padding:20px;}
+
+input,select,button{
+width:100%;
+padding:10px;
+margin-top:8px;
+border-radius:8px;
+border:1px solid #CED8DB;
+}
+
+button{cursor:pointer;}
+
+.addBtn,.unlockBtn,.closeBtn{background:#111;color:#fff;}
+.deleteSeasonBtn{background:#BB4042;color:#fff;border:none;}
+
+.overlay{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.35);
+display:none;
+z-index:999;
+}
+
+.menuBox,.editModal{
+position:fixed;
+left:50%;
+top:50%;
+transform:translate(-50%,-50%);
+background:#fff;
+padding:18px;
+border-radius:14px;
+width:90%;
+max-width:340px;
+display:none;
+z-index:1000;
+}
+
+.adminContent.locked{filter:blur(8px);pointer-events:none;}
+
+.passwordBox{
+position:absolute;
+inset:0;
+display:flex;
+align-items:center;
+justify-content:center;
+background:rgba(255,255,255,.9);
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<div class="headerTitle">AFC Ranking</div>
+<div class="sub">Asian Club Coefficient</div>
+</div>
+
+<div class="wrap">
+
+<div class="seasonBox">
+<div class="seasonLabel">Season</div>
+<select id="seasonSelect" onchange="changeSeason()"></select>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Pos</th>
+<th>Club</th>
+<th id="dynamicSeasonHeader">25/26</th>
+<th>Pts</th>
+</tr>
+</thead>
+<tbody id="body"></tbody>
+</table>
+
+<div class="form">
+
+<div class="passwordBox" id="passwordBox">
+<div>
+<input type="password" id="adminPassword" placeholder="비밀번호">
+<button class="unlockBtn" onclick="unlockAdmin()">확인</button>
+</div>
+</div>
+
+<div class="adminContent locked" id="adminContent">
+
+<h3>클럽 추가</h3>
+<input id="name" placeholder="클럽명">
+<input id="country" placeholder="국가">
+<input id="seasonPoints" type="number" placeholder="시즌 점수">
+<input id="points" type="number" placeholder="포인트">
+<input id="logo" placeholder="로고 URL">
+
+<select id="trend">
+<option value="none">=</option>
+<option value="up">▲</option>
+<option value="down">▼</option>
+</select>
+
+<button class="addBtn" onclick="add()">추가</button>
+
+<hr>
+
+<h3>시즌 추가</h3>
+<input id="newSeason" placeholder="2026/27">
+<button onclick="addSeason()">추가</button>
+
+<hr>
+
+<h3>시즌 삭제</h3>
+<select id="deleteSeasonSelect"></select>
+<button class="deleteSeasonBtn" onclick="deleteSeason()">삭제</button>
+
+</div>
+</div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeAll()"></div>
+
+<div class="menuBox" id="menuBox">
+<button onclick="openEditModal()">수정</button>
+<button onclick="deleteItem()">삭제</button>
+</div>
+
+<div class="editModal" id="editModal">
+<input id="editName">
+<input id="editCountry">
+<input id="editSeasonPoints" type="number">
+<input id="editPoints" type="number">
+<input id="editLogo">
+
+<select id="editTrend">
+<option value="none">=</option>
+<option value="up">▲</option>
+<option value="down">▼</option>
+</select>
+
+<button onclick="saveEdit()">저장</button>
+<button onclick="closeAll()">닫기</button>
+</div>
+
+<script>
+const defaultData=[
+{name:"Al Hilal",country:"Saudi Arabia",seasonPoints:25,points:138,trend:"up",logo:"https://upload.wikimedia.org/wikipedia/en/2/2e/Al_Hilal_SFC_logo.svg"},
+{name:"Yokohama F. Marinos",country:"Japan",seasonPoints:20,points:111,trend:"up",logo:"https://upload.wikimedia.org/wikipedia/en/4/44/Yokohama_F._Marinos_logo.svg"},
+{name:"Ulsan HD",country:"Korea",seasonPoints:18,points:100,trend:"none",logo:"https://upload.wikimedia.org/wikipedia/en/4/4e/Ulsan_HD_FC_logo.svg"}
+];
+
+let seasons=JSON.parse(localStorage.getItem("seasons"))||["2025/26"];
+let currentSeason=localStorage.getItem("currentSeason")||"2025/26";
+let data=JSON.parse(localStorage.getItem(currentSeason))||defaultData;
+
+let selectedIndex=null;
+
+function save(){
+localStorage.setItem(currentSeason,JSON.stringify(data));
+}
+
+function formatSeason(s){
+return s.replace(/^(\d{2})\d{2}/(\d{2})\d{2}1/$`2");
+}
+
+function updateHeader(){
+document.getElementById("dynamicSeasonHeader").innerText=formatSeason(currentSeason);
+}
+
+function renderSeason(){
+let sel=document.getElementById("seasonSelect");
+let del=document.getElementById("deleteSeasonSelect");
+
+sel.innerHTML="";
+del.innerHTML="";
+
+seasons.forEach(s=>{
+sel.innerHTML+=<option value="${s}">{s}">${s}&lt;/option>;
+});
+
+sel.value=currentSeason;
+del.value=currentSeason;
+updateHeader();
+}
+
+function changeSeason(){
+currentSeason=document.getElementById("seasonSelect").value;
+localStorage.setItem("currentSeason",currentSeason);
+data=JSON.parse(localStorage.getItem(currentSeason))||defaultData;
+render();
+}
+
+function addSeason(){
+let s=document.getElementById("newSeason").value;
+if(!s) return;
+seasons.push(s);
+localStorage.setItem("seasons",JSON.stringify(seasons));
+localStorage.setItem(s,"[]");
+renderSeason();
+}
+
+function deleteSeason(){
+let s=document.getElementById("deleteSeasonSelect").value;
+seasons=seasons.filter(x=>x!==s);
+localStorage.setItem("seasons",JSON.stringify(seasons));
+renderSeason();
+}
+
+function trend(t){
+if(t==="up") return "▲";
+if(t==="down") return "▼";
+return "=";
+}
+
+function render(){
+let body=document.getElementById("body");
+body.innerHTML="";
+
+data.sort((a,b)=>b.points-a.points);
+
+data.forEach((c,i)=>{
+body.innerHTML+=&lt;tr onclick="selectedIndex=${i}">
+<td>{c.logo}">
+<div>{c.seasonPoints}</td>
+<td>${c.points}</td>
+</tr>`;
+});
+
+save();
+}
+
+function add(){
+data.push({
+name:name.value,
+country:country.value,
+seasonPoints:+seasonPoints.value,
+points:+points.value,
+logo:logo.value,
+trend:trend.value
+});
+render();
+}
+
+function unlockAdmin(){
+if(adminPassword.value==="1995"){
+passwordBox.style.display="none";
+adminContent.classList.remove("locked");
+}
+}
+
+function openEditModal(){
+let c=data[selectedIndex];
+editName.value=c.name;
+editCountry.value=c.country;
+editSeasonPoints.value=c.seasonPoints;
+editPoints.value=c.points;
+editLogo.value=c.logo;
+editModal.style.display="block";
+menuBox.style.display="none";
+}
+
+function saveEdit(){
+let c=data[selectedIndex];
+c.name=editName.value;
+c.country=editCountry.value;
+c.seasonPoints=+editSeasonPoints.value;
+c.points=+editPoints.value;
+c.logo=editLogo.value;
+render();
+closeAll();
+}
+
+function deleteItem(){
+data.splice(selectedIndex,1);
+render();
+closeAll();
+}
+
+function closeAll(){
+overlay.style.display="none";
+menuBox.style.display="none";
+editModal.style.display="none";
+}
+
+renderSeason();
+render();
+</script>
+
+</body>
+</html>
